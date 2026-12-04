@@ -123,7 +123,10 @@ if st.button("🔍 Analyze Message", type="primary", use_container_width=True):
                 "kyc", "otp", "suspended", "blocked", "lottery", "winner", "won",
                 "claim", "prize", "reward", "urgent", "verify", "bank account",
                 "credit card", "refund", "gift card", "click here", "free", "cash",
-                "crypto", "guaranteed", "selected", "expires", "bit.ly"
+                "crypto", "guaranteed", "selected", "expires", "bit.ly",
+                "earn", "work from home", "working from home", "part-time", "part time",
+                "hiring", "salary", "deposit", "limited slots", "whatsapp now",
+                "loan", "pre-approved", "cibil", "tax refund", "investment", "profit"
             ]
             lower_text = input_sms.lower()
             matched_words = [w for w in scam_keywords if w in lower_text]
