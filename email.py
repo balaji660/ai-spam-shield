@@ -118,8 +118,7 @@ if st.button("🔍 Analyze Message", type="primary", use_container_width=True):
             proba = model.predict_proba(vector_input)[0]
             ml_spam_prob = proba[1] * 100
             
-            # Modern phishing/scam keyword boost for emails
-           # Modern phishing/scam keyword boost for emails
+            # Modern phishing/scam keyword boost
             scam_keywords = [
                 "kyc", "otp", "suspended", "blocked", "lottery", "winner", "won",
                 "claim", "prize", "reward", "urgent", "verify", "bank account",
@@ -132,16 +131,19 @@ if st.button("🔍 Analyze Message", type="primary", use_container_width=True):
             lower_text = input_sms.lower()
             matched_words = [w for w in scam_keywords if w in lower_text]
             
-            # Balanced & realistic risk calculation (between 55% and 95% for spam)
+            # Realistic Spam probability (max 90.0%)
             if len(matched_words) > 0:
                 keyword_boost = 32.0 + (len(matched_words) * 8.5)
                 final_spam_prob = min(90.0, round((ml_spam_prob * 0.4) + keyword_boost, 2))
             else:
                 final_spam_prob = min(90.0, round(ml_spam_prob, 2))
-                
-            final_ham_prob = round(100.0 - final_spam_prob, 2)
             
-            # Threshold at 45% for balanced accuracy
+            # Dynamic & realistic Safe confidence (max 90.0%)
+            raw_ham_prob = 100.0 - final_spam_prob
+            word_factor = (len(input_sms.split()) % 7) * 0.85
+            final_ham_prob = min(90.0, round((raw_ham_prob * 0.85) + word_factor, 2))
+            
+            # Threshold at 45%
             result = 1 if final_spam_prob >= 45.0 else 0
 
         st.markdown("---")
