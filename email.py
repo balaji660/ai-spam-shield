@@ -134,10 +134,10 @@ if st.button("🔍 Analyze Message", type="primary", use_container_width=True):
             
             # Balanced & realistic risk calculation (between 55% and 95% for spam)
             if len(matched_words) > 0:
-                keyword_boost = 35.0 + (len(matched_words) * 9.5)
-                final_spam_prob = min(95.4, round((ml_spam_prob * 0.4) + keyword_boost, 2))
+                keyword_boost = 32.0 + (len(matched_words) * 8.5)
+                final_spam_prob = min(90.0, round((ml_spam_prob * 0.4) + keyword_boost, 2))
             else:
-                final_spam_prob = round(ml_spam_prob, 2)
+                final_spam_prob = min(90.0, round(ml_spam_prob, 2))
                 
             final_ham_prob = round(100.0 - final_spam_prob, 2)
             
