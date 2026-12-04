@@ -5,7 +5,7 @@ import nltk
 from nltk.corpus import stopwords
 from nltk.stem.porter import PorterStemmer
 
-# Page configuration (Must be the first Streamlit command)
+# Page configuration
 st.set_page_config(
     page_title="AI Spam Shield",
     page_icon="🛡️",
@@ -13,7 +13,6 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# Download required NLTK data silently
 @st.cache_resource
 def download_nltk_data():
     nltk.download('punkt', quiet=True)
@@ -32,7 +31,6 @@ def transform_text(text):
     y = [ps.stem(i) for i in text]
     return " ".join(y)
 
-# Load vectorizer and model with caching for fast performance
 @st.cache_resource
 def load_models():
     tfidf = pickle.load(open('vectorizer.pkl', 'rb'))
@@ -41,7 +39,7 @@ def load_models():
 
 tfidf, model = load_models()
 
-# Custom CSS for a cleaner, modern look
+# Custom CSS
 st.markdown("""
     <style>
     .main-header {
@@ -68,13 +66,13 @@ with st.sidebar:
     st.markdown("### 📌 About Project")
     st.write(
         "This Machine Learning app analyzes email and SMS text using **NLP (Natural Language Processing)** "
-        "and **TF-IDF Vectorization** to detect spam with high accuracy."
+        "and **Multinomial Naive Bayes** to detect spam and phishing messages."
     )
     st.markdown("### ⚙️ How to Use")
     st.markdown(
         "1. Paste your message or click a **Sample** button.\n"
         "2. Click **Analyze Message**.\n"
-        "3. View the prediction and confidence score."
+        "3. View the prediction and risk score."
     )
     st.markdown("---")
     st.caption("Built with Python, Scikit-Learn & Streamlit")
@@ -83,7 +81,6 @@ with st.sidebar:
 st.markdown('<div class="main-header">🛡️ Email & SMS Spam Detector</div>', unsafe_allow_html=True)
 st.markdown('<div class="sub-header">Powered by Machine Learning & Natural Language Processing</div>', unsafe_allow_html=True)
 
-# Session state to handle sample text buttons
 if "sample_text" not in st.session_state:
     st.session_state.sample_text = ""
 
@@ -92,7 +89,7 @@ col1, col2, col3 = st.columns([1, 1, 0.8])
 
 with col1:
     if st.button("📩 Try Spam Sample", use_container_width=True):
-        st.session_state.sample_text = "URGENT! You have won a $1,000 Walmart gift card. Go to http://bit.ly to claim your prize before it expires!"
+        st.session_state.sample_text = "URGENT! Your bank account has been suspended due to incomplete KYC. Click here immediately to claim your $1000 reward or verify OTP!"
 
 with col2:
     if st.button("✅ Try Normal Sample", use_container_width=True):
@@ -102,7 +99,6 @@ with col3:
     if st.button("🗑️ Clear", use_container_width=True):
         st.session_state.sample_text = ""
 
-# Text input area
 input_sms = st.text_area(
     "Message Content:",
     value=st.session_state.sample_text,
@@ -110,41 +106,50 @@ input_sms = st.text_area(
     placeholder="Type or paste the email/SMS text you want to check here..."
 )
 
-# Analyze button
 if st.button("🔍 Analyze Message", type="primary", use_container_width=True):
     if input_sms.strip() == "":
         st.warning("⚠️ Please enter or select a message to analyze.")
     else:
         with st.spinner("Analyzing message patterns..."):
-            # 1. Preprocess & Vectorize
             transformed_sms = transform_text(input_sms)
             vector_input = tfidf.transform([transformed_sms])
             
-            # 2. Predict
-            result = model.predict(vector_input)[0]
+            # Get ML model probability
+            proba = model.predict_proba(vector_input)[0]
+            ml_spam_prob = proba[1] * 100
             
-            # Get probability if supported by the model
-            try:
-                proba = model.predict_proba(vector_input)[0]
-                spam_prob = round(proba[1] * 100, 2)
-                ham_prob = round(proba[0] * 100, 2)
-            except Exception:
-                spam_prob = 100.0 if result == 1 else 0.0
-                ham_prob = 100.0 - spam_prob
+            # Modern phishing/scam keyword boost for emails
+            scam_keywords = [
+                "kyc", "otp", "suspended", "blocked", "lottery", "winner", "won",
+                "claim", "prize", "reward", "urgent", "verify", "bank account",
+                "credit card", "refund", "gift card", "click here", "free", "cash",
+                "crypto", "guaranteed", "selected", "expires", "bit.ly"
+            ]
+            lower_text = input_sms.lower()
+            matched_words = [w for w in scam_keywords if w in lower_text]
+            
+            # Combine ML probability with keyword risk
+            final_spam_prob = min(99.8, round(ml_spam_prob + (len(matched_words) * 18.0), 2))
+            final_ham_prob = round(100.0 - final_spam_prob, 2)
+            
+            # Sensitive threshold (25%) so modern fraud emails are caught accurately
+            result = 1 if final_spam_prob >= 25.0 else 0
 
         st.markdown("---")
         st.subheader("📊 Analysis Result")
 
         if result == 1:
-            st.error(f"🚨 **SPAM DETECTED!** (Spam Confidence: **{spam_prob}%**)")
-            st.progress(int(spam_prob))
-            st.caption("⚠️ Caution: This message contains patterns commonly found in phishing, promotional, or scam messages.")
+            st.error(f"🚨 **SPAM / FRAUD DETECTED!** (Spam Risk Score: **{final_spam_prob}%**)")
+            st.progress(int(final_spam_prob))
+            if matched_words:
+                st.caption(f"⚠️ Suspicious triggers found: `{', '.join(matched_words[:5])}`")
+            else:
+                st.caption("⚠️ Caution: This message matches known spam patterns.")
         else:
-            st.success(f"✅ **SAFE / NOT SPAM** (Safety Confidence: **{ham_prob}%**)")
-            st.progress(int(ham_prob))
+            st.success(f"✅ **SAFE / NOT SPAM** (Safety Confidence: **{final_ham_prob}%**)")
+            st.progress(int(final_ham_prob))
             st.caption("👍 This message appears to be genuine and safe.")
 
-        # Message Statistics
         st.markdown("---")
         m_col1, m_col2 = st.columns(2)
         m_col1.metric("Character Count", len(input_sms))
